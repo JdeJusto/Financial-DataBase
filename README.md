@@ -30,7 +30,7 @@ dependency list and optional extras are declared in `pyproject.toml`.
 
 ## Quick start
 
-Requirements: Python 3.13+ and PostgreSQL 14+ (the provided Compose file uses PostgreSQL 18). The `dev` extra includes the Yahoo price dependencies.
+Requirements: Python 3.13+ and PostgreSQL 15+ (the provided Compose file uses PostgreSQL 18). Migration `0019` uses `UNIQUE NULLS NOT DISTINCT`, which requires PostgreSQL 15. The `dev` extra includes the Yahoo price dependencies.
 
 ```bash
 git clone https://github.com/JdeJusto/Financial-DataBase.git
