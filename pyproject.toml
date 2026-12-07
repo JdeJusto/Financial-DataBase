@@ -48,16 +48,22 @@ financial-database = "financial_database.cli:cli"
 [tool.uv]
 
 [tool.ruff]
+# Pin ruff exactly: its default rule set changes between minor versions
+# (0.17 dropped DTZ from the defaults, which would turn existing `noqa: DTZ`
+# comments into RUF100 violations on a clean tree). The lock and CI get the
+# same version via `pip install -e ".[dev]"`.
+required-version = "==0.17.6"
 line-length = 88
 target-version = "py313"
 
 [tool.pyright]
 venv = ".venv"
 
-[tool.pytest]
+[tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [dependency-groups]
 dev = [
