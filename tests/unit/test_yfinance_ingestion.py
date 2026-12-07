@@ -1,7 +1,8 @@
 """Unit tests for Yahoo Finance price ingestion functionality."""
 
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
+import pandas as pd
 import psycopg
 import pytest
 
@@ -304,6 +305,52 @@ async def test_run_no_listings(
     assert stats.records_inserted == 0
     assert stats.records_updated == 0
     assert stats.records_skipped == 0
+
+
+def _history_dataframe():
+    """A yfinance-style history DataFrame with ascending (chronological) rows."""
+    idx = pd.to_datetime(["2026-09-03", "2026-09-04", "2026-09-05"])
+    return pd.DataFrame(
+        {
+            "Open": [100.0, 101.0, 102.0],
+            "High": [105.0, 106.0, 107.0],
+            "Low": [98.0, 99.0, 100.0],
+            "Close": [103.0, 104.0, 105.0],
+            "Adj Close": [101.0, 102.0, 103.0],
+            "Volume": [1_000_000, 1_100_000, 1_200_000],
+        },
+        index=idx,
+    )
+
+
+@pytest.mark.asyncio
+async def test_fetch_latest_data_selects_max_date_not_first_row():
+    """yfinance history() is ascending, so the latest bar is the max date."""
+    client = YFinanceClient()
+    with patch("yfinance.Ticker") as mock_ticker:
+        mock_ticker.return_value.history.return_value = _history_dataframe()
+
+        latest = await client.fetch_latest_data("AAPL")
+
+    assert latest is not None
+    assert latest["date"] == "2026-09-05"  # the newest bar, not 2026-09-03
+    assert latest["close"] == 105.0
+
+
+@pytest.mark.asyncio
+async def test_fetch_daily_data_uses_auto_adjust_false_and_exposes_adj_close():
+    """Close stays as-reported and Adj Close is a separate field."""
+    client = YFinanceClient()
+    with patch("yfinance.Ticker") as mock_ticker:
+        mock_ticker.return_value.history.return_value = _history_dataframe()
+
+        data = await client.fetch_daily_data("AAPL")
+
+    mock_ticker.return_value.history.assert_called_once_with(
+        period="10d", auto_adjust=False
+    )
+    assert data[-1]["close"] == 105.0
+    assert data[-1]["adjusted_close"] == 103.0
 
 
 if __name__ == "__main__":

@@ -75,8 +75,11 @@ class YFinanceClient(BaseHTTPClient):
         try:
             # Fetch data for the last 5 days to ensure we get recent data
             ticker_obj = yf.Ticker(symbol)
-            # Get history for the last 10 days to account for weekends/holidays
-            hist = ticker_obj.history(period="10d")
+            # Get history for the last 10 days to account for weekends/holidays.
+            # auto_adjust=False keeps Close as the as-reported price and exposes
+            # Adj Close separately, so callers can distinguish the two instead of
+            # depending on yfinance's version-specific default.
+            hist = ticker_obj.history(period="10d", auto_adjust=False)
 
             if hist.empty:
                 logger.warning(f"No historical data returned for symbol {symbol}")
@@ -100,6 +103,9 @@ class YFinanceClient(BaseHTTPClient):
                         "close": float(row["Close"])
                         if not pd.isna(row["Close"])
                         else None,
+                        "adjusted_close": float(row["Adj Close"])
+                        if "Adj Close" in row and not pd.isna(row["Adj Close"])
+                        else None,
                         "volume": int(row["Volume"])
                         if not pd.isna(row["Volume"])
                         else None,
@@ -119,6 +125,7 @@ class YFinanceClient(BaseHTTPClient):
         data = await self.fetch_daily_data(symbol)
         if not data:
             return None
-        # yfinance returns data in descending order (most recent first)
-        # So we take the first row
-        return data[0] if data else None
+        # yfinance history() iterates in ascending (chronological) order, so the
+        # newest bar is the maximum date — not data[0]. Select by max date so a
+        # window spanning weekends/holidays never persists the oldest bar.
+        return max(data, key=lambda row: row["date"])

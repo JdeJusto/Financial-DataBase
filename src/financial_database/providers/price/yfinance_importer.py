@@ -153,19 +153,23 @@ class YFinanceImporter:
             "high": latest_data["high"],
             "low": latest_data["low"],
             "close": latest_data["close"],
-            "adjusted_close": latest_data[
-                "close"
-            ],  # Using close as adjusted_close for simplicity
+            "adjusted_close": latest_data.get("adjusted_close"),
             "volume": latest_data["volume"],
             "currency": "USD",  # Yahoo Finance primarily provides USD prices for US stocks; we assume USD for now.
             "source_id": f"yfinance:{symbol}",  # Unique identifier for the price record from Yahoo Finance
         }
 
         try:
-            self.price_repo.create(**price_data)
-            stats.records_inserted += 1
-            logger.debug(f"Inserted price for {ticker} on {price_date}")
-            self.conn.commit()
+            created = self.price_repo.create(**price_data)
+            if created is not None:
+                stats.records_inserted += 1
+                logger.debug(f"Inserted price for {ticker} on {price_date}")
+                self.conn.commit()
+            else:
+                # ON CONFLICT DO NOTHING returned no row: a price for this
+                # listing+date+provider already exists (idempotent re-ingest).
+                stats.records_skipped += 1
+                logger.debug(f"Duplicate price for {ticker} on {price_date}, skipping")
         except Exception as e:  # noqa: BLE001 — duplicate detection needs the driver error text
             # Rollback the transaction to clear any error state
             self.conn.rollback()
