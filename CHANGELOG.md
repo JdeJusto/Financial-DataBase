@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-07
+
+### Fixed
+- **Price ingestion**:
+  - `fetch_latest_data` now selects the bar with the maximum date instead of
+    `data[0]` (yfinance `history()` is ascending, so the oldest bar was being
+    persisted as the latest).
+  - `history(..., auto_adjust=False)` is explicit; `Adj Close` is extracted as
+    a separate `adjusted_close` field instead of copying `close`.
+  - The importer counts `ON CONFLICT DO NOTHING` as a skipped duplicate rather
+    than an insert, and the repository preserves a zero `volume` instead of
+    writing `NULL`.
+
+### Changed
+- **Dependencies**: upgraded the lock (aiohttp, pandas, psycopg, click, ijson,
+  httpx, ...), pinned ruff to 0.17.6 via `required-version`, and set the
+  pytest-asyncio fixture loop scope explicitly.
+- **Documentation**: `README.md` now requires PostgreSQL 15+ (migration `0019`
+  uses `UNIQUE NULLS NOT DISTINCT`).
+
 ## [0.4.0] - 2026-11-13
 
 ### Added
