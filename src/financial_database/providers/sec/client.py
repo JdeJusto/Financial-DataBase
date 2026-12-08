@@ -546,8 +546,50 @@ class SECClient:
         self._tickers_cache = companies
         return companies
 
+    def _parse_recent_filings(self, recent: dict, normalized_cik: int) -> list[SECFiling]:
+        """Parse a submissions ``filings.recent`` block into SECFiling objects."""
+        filings: list[SECFiling] = []
+        if not recent:
+            return filings
+        count = len(recent.get("accessionNumber", []) or [])
+        for i in range(count):
+            filing_date_str = recent.get("filingDate", [None] * count)[i]
+            # SEC uses 'reportDate' for period end (can be empty string)
+            period_end_str = recent.get("reportDate", [None] * count)[i]
+            if period_end_str == "":
+                period_end_str = None
+
+            form = recent.get("form", [None] * count)[i]
+            accession = recent.get("accessionNumber", [None] * count)[i]
+            primary_document = recent.get("primaryDocument", [None] * count)[i]
+            filing = SECFiling(
+                accession_number=accession,
+                form=form,
+                filing_date=filing_date_str if filing_date_str else None,
+                period_start=None,  # Not directly provided in recent
+                period_end=period_end_str,  # type: ignore[arg-type]
+                fiscal_year=recent.get("fy", [None] * count)[i],
+                fiscal_period=recent.get("fp", [None] * count)[i],
+                filing_url=urljoin(
+                    SEC_BASE_URL,
+                    f"/Archives/edgar/data/{int(normalized_cik)}/{accession.replace('-', '')}/{primary_document}",
+                ),
+                is_amended=form and form.endswith("/A"),
+                primary_document=primary_document,
+                primary_doc_description=recent.get(
+                    "primaryDocDescription", [None] * count
+                )[i],
+            )
+            filings.append(filing)
+        return filings
+
     async def get_submissions(self, cik: str) -> SECSubmissions:
-        """Fetch submissions for a CIK."""
+        """Fetch submissions for a CIK.
+
+        The primary submissions JSON only carries the most recent filings;
+        older filings live in the sibling files listed under ``filings.files``.
+        Those are fetched too so the full filing history is available.
+        """
         normalized_cik = cik.zfill(10)
         url = urljoin(SEC_DATA_BASE_URL, SEC_SUBMISSIONS_PATH.format(normalized_cik))
         logger.info("Fetching SEC submissions", extra={"cik": normalized_cik})
@@ -559,42 +601,46 @@ class SECClient:
             raw_filename=f"{normalized_cik}.json",
         )
 
-        filings = []
-        recent = data.get("filings", {}).get("recent", {})
-        if recent:
-            count = len(recent.get("accessionNumber", []))
-            for i in range(count):
-                filing_date_str = recent.get("filingDate", [None] * count)[i]
-                # SEC uses 'reportDate' for period end (can be empty string)
-                period_end_str = recent.get("reportDate", [None] * count)[i]
-                if period_end_str == "":
-                    period_end_str = None
+        filings = self._parse_recent_filings(
+            data.get("filings", {}).get("recent", {}), int(normalized_cik)
+        )
 
-                filing = SECFiling(
-                    accession_number=recent.get("accessionNumber", [None] * count)[i],
-                    form=recent.get("form", [None] * count)[i],
-                    filing_date=filing_date_str if filing_date_str else None,
-                    period_start=None,  # Not directly provided in recent
-                    period_end=period_end_str,  # type: ignore[arg-type]
-                    fiscal_year=recent.get("fy", [None] * count)[i],
-                    fiscal_period=recent.get("fp", [None] * count)[i],
-                    filing_url=urljoin(
-                        SEC_BASE_URL,
-                        f"/Archives/edgar/data/{int(normalized_cik)}/{recent.get('accessionNumber', [None] * count)[i].replace('-', '')}/{recent.get('primaryDocument', [None] * count)[i]}",
-                    ),
-                    is_amended=recent.get("form", [None] * count)[i]
-                    and recent.get("form", [None] * count)[i].endswith("/A"),
-                    primary_document=recent.get("primaryDocument", [None] * count)[i],
-                    primary_doc_description=recent.get(
-                        "primaryDocDescription", [None] * count
-                    )[i],
+        # Historical submissions files (older filings). Each has the same
+        # ``filings.recent`` shape as the primary document.
+        for file_entry in data.get("filings", {}).get("files", []) or []:
+            file_url = file_entry.get("url")
+            if not file_url:
+                continue
+            try:
+                file_data = await self._request(file_url, save_raw=False)
+            except Exception:  # noqa: BLE001 — a missing historical file is non-fatal
+                logger.warning(
+                    "could not fetch historical submissions file",
+                    extra={"cik": normalized_cik, "url": file_url},
                 )
-                filings.append(filing)
+                continue
+            filings.extend(
+                self._parse_recent_filings(
+                    file_data.get("filings", {}).get("recent", {}), int(normalized_cik)
+                )
+            )
+
+        # De-duplicate by accession (the same filing can be referenced by both
+        # the primary document and a historical file), preserving first-seen
+        # order.
+        seen: set[str] = set()
+        deduped: list[SECFiling] = []
+        for filing in filings:
+            key = filing.normalized_accession
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(filing)
 
         return SECSubmissions(
             cik=normalized_cik,
             entity_name=data.get("name", ""),
-            filings=filings,
+            filings=deduped,
             metadata={k: v for k, v in data.items() if k != "filings"},
         )
 

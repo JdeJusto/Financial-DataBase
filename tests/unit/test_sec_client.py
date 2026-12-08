@@ -682,5 +682,83 @@ class TestRequestWithRetry:
                 await sec_client._request_with_retry("http://test.com")
 
 
+def _recent_block(accession="0000320193-22-000001", form="10-K"):
+    """A minimal submissions ``filings.recent`` block with parallel arrays."""
+    return {
+        "accessionNumber": [accession],
+        "form": [form],
+        "filingDate": ["2022-11-04"],
+        "reportDate": ["2022-09-24"],
+        "primaryDocument": ["aapl-20220924.htm"],
+        "primaryDocDescription": ["10-K"],
+        "fy": [2022],
+        "fp": ["FY"],
+    }
+
+
+class TestSubmissionsParsing:
+    def test_parse_recent_filings_builds_filing(self, sec_client):
+        recent = _recent_block()
+
+        filings = sec_client._parse_recent_filings(recent, 320193)
+
+        assert len(filings) == 1
+        filing = filings[0]
+        assert filing.accession_number == "0000320193-22-000001"
+        assert filing.form == "10-K"
+        assert filing.is_amended is False
+        assert filing.fiscal_year == 2022
+        assert filing.fiscal_period == "FY"
+
+    def test_parse_recent_filings_marks_amendments(self, sec_client):
+        recent = _recent_block(accession="0000320193-22-000001", form="10-K/A")
+
+        filings = sec_client._parse_recent_filings(recent, 320193)
+
+        assert filings[0].is_amended is True
+
+    async def test_get_submissions_fetches_historical_files(self, sec_client):
+        # Primary document: one recent filing + one historical file.
+        primary = {
+            "name": "Apple Inc.",
+            "filings": {
+                "recent": _recent_block(accession="0000320193-22-000002"),
+                "files": [{"name": "older", "url": "http://hist/submissions.json"}],
+            },
+        }
+        # Historical file: an older filing.
+        historical = {
+            "filings": {"recent": _recent_block(accession="0000320193-21-000001")}
+        }
+        sec_client._request = AsyncMock(side_effect=[primary, historical])
+
+        submissions = await sec_client.get_submissions("0000320193")
+
+        assert [f.accession_number for f in submissions.filings] == [
+            "0000320193-22-000002",
+            "0000320193-21-000001",
+        ]
+
+    async def test_get_submissions_deduplicates_accessions(self, sec_client):
+        primary = {
+            "name": "Apple Inc.",
+            "filings": {
+                "recent": _recent_block(accession="0000320193-22-000002"),
+                "files": [{"name": "dup", "url": "http://hist/submissions.json"}],
+            },
+        }
+        # Historical file repeats the same accession.
+        historical = {
+            "filings": {"recent": _recent_block(accession="0000320193-22-000002")}
+        }
+        sec_client._request = AsyncMock(side_effect=[primary, historical])
+
+        submissions = await sec_client.get_submissions("0000320193")
+
+        assert [f.accession_number for f in submissions.filings] == [
+            "0000320193-22-000002"
+        ]
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
