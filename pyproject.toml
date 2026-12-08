@@ -25,6 +25,11 @@ prices = [
     "yfinance>=0.2.50",
     "pandas>=2.2.0",
 ]
+# Filing section extraction (MD&A, Risk Factors, Business, Notes) needs
+# edgartools + its HTML parsing stack. Optional so a SEC-only install stays lean.
+filings = [
+    "edgartools>=6.5",
+]
 dev = [
     "ruff",
     "pyright",
@@ -39,6 +44,8 @@ dev = [
     "httpx",
     # The price ingestion tests import the yfinance provider.
     "financial-database[prices]",
+    # The filing-section tests import the edgartools-backed extractor.
+    "financial-database[filings]",
 ]
 
 [project.scripts]
