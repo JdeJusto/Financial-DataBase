@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-08
+
+### Fixed
+- **Bulk ingestion checkpoint**: `create_bulk_ingester` now forwards
+  `checkpoint_dir` and `batch_size` to `SECBulkIngester` (a custom
+  `--checkpoint-file` directory was previously ignored).
+- **Historical submissions**: `get_submissions` now also fetches the older
+  filing files listed under `filings.files`, de-duplicated by accession, so
+  the full filing history is available (not just `filings.recent`).
+- **Bulk-ingest CLI**: the inert `--download` and `--api-mode` options are
+  hidden/deprecated (ingestion is API-based), the docstring no longer claims
+  ZIP processing, and `--data-dir` is documented as the raw-data directory.
+
 ## [0.4.2] - 2026-12-08
 
 ### Fixed
