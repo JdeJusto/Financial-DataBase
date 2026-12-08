@@ -180,7 +180,7 @@ class SECBulkIngester:
         self.parser = parser
         self._raw_dir = Path(client._raw_dir)
         self.checkpoint_dir = checkpoint_dir or Path("./data/checkpoints/sec_bulk")
-        self.batch_size = 100
+        self.batch_size = batch_size
 
         # Repositories
 
@@ -1970,6 +1970,11 @@ async def create_bulk_ingester(
     conn = psycopg.connect(url, row_factory=psycopg.rows.dict_row)
     client = SECClient(user_agent=user_agent, raw_dir=raw_dir)
     ingester = SECBulkIngester(
-        conn, client, SECParser(), Path(raw_dir or "./data/raw/sec"), batch_size=100
+        conn,
+        client,
+        SECParser(),
+        Path(raw_dir or "./data/raw/sec"),
+        checkpoint_dir=checkpoint_dir,
+        batch_size=batch_size,
     )
     return ingester, client
