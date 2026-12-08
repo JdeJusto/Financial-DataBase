@@ -133,9 +133,6 @@ financial-db sec bulk-ingest --confirm
 # Test con compañías limitadas
 financial-db sec bulk-ingest --limit 10 --data-dir ./data/raw/sec/bulk_extracted
 
-# Download and process
-financial-db sec bulk-ingest --download --limit 100 --confirm
-
 # Reanudar desde checkpoint
 financial-db sec bulk-ingest --checkpoint-file ./data/checkpoints/sec_bulk/companyfacts_checkpoint.json --confirm
 
@@ -147,8 +144,7 @@ financial-db sec bulk-ingest --dry-run
 
 | Opción | Descripción |
 |--------|-------------|
-| `--data-dir PATH` | Directorio que contiene archivos bulk extraídos SEC |
-| `--download` | Descargar los últimos bulk files de SEC antes de procesar |
+| `--data-dir PATH` | Directorio raw usado para datos SEC (fallback al `DATA_RAW_DIR`) |
 | `--checkpoint-file PATH` | Path a checkpoint file para resumability |
 | `--limit N` | Procesar solo las primeras N compañías (para testing) |
 | `--dry-run` | Validar sin escribir a PostgreSQL |

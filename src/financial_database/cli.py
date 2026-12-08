@@ -519,10 +519,16 @@ def sec_sync_all(database_url, limit, skip_universe, confirm):
 @sec.command("bulk-ingest")
 @click.option("--database-url", default=None, help="PostgreSQL connection URL")
 @click.option(
-    "--data-dir", default=None, help="Directory containing extracted SEC bulk files"
+    "--data-dir",
+    default=None,
+    help="Raw data directory (falls back to DATA_RAW_DIR)",
 )
 @click.option(
-    "--download", is_flag=True, help="Download latest bulk files from SEC first"
+    "--download",
+    is_flag=True,
+    hidden=True,
+    deprecated=True,
+    help="Download latest bulk files from SEC first",
 )
 @click.option(
     "--checkpoint-file", default=None, help="Path to a checkpoint file for resumability"
@@ -542,7 +548,12 @@ def sec_sync_all(database_url, limit, skip_universe, confirm):
     "--force", is_flag=True, help="Ignore previous checkpoint and start from scratch"
 )
 @click.option(
-    "--api-mode", is_flag=True, default=True, help="Use SEC API for ingestion (default)"
+    "--api-mode",
+    is_flag=True,
+    default=True,
+    hidden=True,
+    deprecated=True,
+    help="Use SEC API for ingestion (default)",
 )
 def sec_bulk_ingest(
     database_url: str | None,
@@ -556,7 +567,8 @@ def sec_bulk_ingest(
     force: bool,
     api_mode: bool,
 ):
-    """Full historical SEC EDGAR bulk ingestion using companyfacts.zip and submissions.zip.
+    """Full historical SEC EDGAR bulk ingestion via the EDGAR submissions and
+    companyfacts APIs.
 
     WARNING: This processes ALL SEC companies and can take many hours. Use
     --confirm to acknowledge, or --limit for testing.
