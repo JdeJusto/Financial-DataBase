@@ -546,7 +546,9 @@ class SECClient:
         self._tickers_cache = companies
         return companies
 
-    def _parse_recent_filings(self, recent: dict, normalized_cik: int) -> list[SECFiling]:
+    def _parse_recent_filings(
+        self, recent: dict, normalized_cik: int
+    ) -> list[SECFiling]:
         """Parse a submissions ``filings.recent`` block into SECFiling objects."""
         filings: list[SECFiling] = []
         if not recent:

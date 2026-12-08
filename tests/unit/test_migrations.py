@@ -13,11 +13,11 @@ class TestMigrationDiscovery:
         migrations_dir = Path(__file__).parent.parent.parent / "db" / "migrations"
         assert migrations_dir.exists()
 
-    def test_has_26_migrations(self):
-        """Test that we have exactly 26 migrations."""
+    def test_has_27_migrations(self):
+        """Test that we have exactly 27 migrations."""
         migrations_dir = Path(__file__).parent.parent.parent / "db" / "migrations"
         sql_files = list(migrations_dir.glob("*.sql"))
-        assert len(sql_files) == 26
+        assert len(sql_files) == 27
 
     def test_migrations_are_numbered(self):
         """Test that all migrations are properly numbered."""
@@ -61,6 +61,7 @@ class TestMigrationDiscovery:
             "0024_currency_0_3_0",
             "0025_point_in_time_0_4_0",
             "0026_company_last_synced_at",
+            "0027_core_financials_0_5_0",
         ]
         assert names == expected
 
@@ -92,7 +93,7 @@ class TestMigrationRunner:
         from financial_database.db.migrations.runner import get_migration_files
 
         files = get_migration_files()
-        assert len(files) == 26
+        assert len(files) == 27
         assert all(isinstance(f, tuple) and len(f) == 2 for f in files)
 
 
