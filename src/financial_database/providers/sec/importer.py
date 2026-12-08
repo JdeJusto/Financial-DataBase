@@ -695,10 +695,17 @@ class SECImporter:
         # Stamp the company as freshly synced — same semantics as `sec
         # update-incremental` (cli.py), so `sec sync <CIK>` also bumps
         # companies.last_synced_at and freshness gates treat a manually
-        # synced company as up to date. Rendered before the commit: if any
-        # of the import steps above failed, the whole transaction (stamp
-        # included) rolls back.
-        self._stamp_last_synced(cik)
+        # synced company as up to date. A sync that accumulated per-stage
+        # errors (rate limit, timeout, failed batch) is NOT stamped: the
+        # company stays stale so the next incremental run retries it.
+        if stats.errors:
+            logger.warning(
+                "not stamping %s as synced: %d stage error(s)",
+                cik,
+                len(stats.errors),
+            )
+        else:
+            self._stamp_last_synced(cik)
 
         self.conn.commit()
         return stats

@@ -1464,6 +1464,10 @@ class SECBulkIngester:
                 values = []
                 for unit, unit_data in concept_data.get("units", {}).items():
                     for val_data in unit_data:
+                        if "val" not in val_data:
+                            # An incomplete record without a numeric value must
+                            # not become a zero-valued financial fact.
+                            continue
                         # Parse dates
                         period_start = None
                         period_end = None
