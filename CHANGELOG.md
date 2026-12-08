@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-08
+
+### Added
+- **Tag mapping expansion**: `concept_normalization` grows from 118 to 154
+  rows (55 canonical fields). Group A adds existing-field tags (e.g.
+  `PaymentsForRepurchaseOfCommonStock` -> `repurchase_of_stock`); Group B adds
+  22 new canonical fields in `core_financials`; Group C keeps 15 informational
+  tags under `field = 'informational'`.
+- **`core_financials` extended** from 20 to 63 columns (all new ones
+  nullable): `advertising_expense`, `research_development`, `sga`,
+  `depreciation_amortization`, `long_term_debt`, `investing_cash_flow`,
+  `financing_cash_flow`, `eps_basic`, `eps_diluted`, `aoci`,
+  `comprehensive_income`, `operating_lease_rou_asset`,
+  `operating_lease_liability`, `income_taxes_paid`, `goodwill`,
+  `deferred_tax_expense`, `deferred_tax_liabilities`, `deferred_tax_assets`,
+  `common_stock`, `shares_issued`, `interest_paid`,
+  `share_based_compensation` (+ their `*_usd` variants, except the share
+  count).
+- `docs/concept_coverage.md` documenting coverage and gaps.
+
+### Notes
+- Backwards compatible: the previous 8 canonical fields keep identical values
+  (336,216 rows, 0 differing rows against the v0.4.3 definition).
+- The new fields are attached with a `LEFT JOIN`, so `core_financials` never
+  gains rows from them.
+- Field-level coverage in a 15-company sample rose from 26.9 to 43.5 resolved
+  fields per company (+61%).
+- Known gaps: `OccupancyExpense`/`UtilitiesExpense` (0 S&P 500 filers),
+  REIT/bank-specific fields (v0.6.0), and the restricted-cash tag kept out of
+  `cash` on purpose.
+
 ## [0.4.3] - 2026-12-08
 
 ### Fixed
