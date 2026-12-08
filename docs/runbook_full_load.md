@@ -184,8 +184,8 @@ HAVING COUNT(*) > 1;
 | Issue | Resolution |
 |-------|------------|
 | 404 on companyfacts | Company may not have XBRL data; logged and skipped |
-| 429 Rate Limit | Client retries with Retry-After header |
-| Network timeout | Retries every 10 seconds indefinitely |
+| 429 Rate Limit | Client retries with Retry-After header (bounded) |
+| Network timeout | Bounded retries with exponential backoff (`SECClient(max_retries)`); after retries are exhausted the run is marked partial/failed — resume with `--resume` |
 | Database connection lost | Checkpoint saved; resume after reconnect |
 | Out of memory | Reduce FACTS_PER_TRANSACTION |
 
@@ -216,4 +216,4 @@ For issues during full load, check:
 ## Version History
 - v1.0: Initial batch insert optimization
 - v1.1: Added graceful shutdown and checkpointing
-- v1.2: Network resilience with infinite retries
+- v1.2: Network resilience with bounded exponential-backoff retries
