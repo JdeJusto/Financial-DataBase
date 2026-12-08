@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-08
+
+### Fixed
+- **SEC ingestion reliability**:
+  - `run_import_pipeline` records `partial` (with errors) instead of `success`
+    when per-company/per-batch errors accumulated.
+  - `sync_company` no longer stamps `companies.last_synced_at` when a sync
+    accumulated stage errors, so a failed sync stays stale and is retried.
+  - Incomplete CompanyFacts records without a numeric `val` are skipped instead
+    of becoming zero-valued financial facts (`client.py` and `bulk_ingest.py`).
+- **CLI**: `--limit 0` (or negative) is rejected with a clear error in
+  `sec sync-all` and `sec update-incremental`.
+- **Operations**: `scripts/migrate.sh` redacts the password before echoing the
+  connection URL; `financial-db status` is now read-only (never creates the
+  `schema_migrations` table).
+- **Documentation**: runbook no longer claims infinite network retries.
+
 ## [0.4.1] - 2026-12-07
 
 ### Fixed
