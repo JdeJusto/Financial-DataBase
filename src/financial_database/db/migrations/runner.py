@@ -125,12 +125,26 @@ def run_pending() -> dict:
         conn.close()
 
 
+def _applied_table_exists(conn) -> bool:
+    """True when the schema_migrations table already exists (read-only)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT to_regclass(%s) IS NOT NULL",
+            (APPLIED_TABLE,),
+        )
+        return bool(cur.fetchone()[0])
+
+
 def status() -> dict:
-    """Get current migration status."""
+    """Get current migration status (read-only: never creates the table).
+
+    A diagnostic command must not write; ``migrate`` is the only command that
+    creates ``schema_migrations``. On a fresh database ``status`` reports zero
+    applied migrations instead of materializing the tracking table.
+    """
     conn = get_connection()
     try:
-        ensure_applied_table(conn)
-        applied = get_applied_migrations(conn)
+        applied = get_applied_migrations(conn) if _applied_table_exists(conn) else set()
         all_migrations = get_migration_files()
 
         pending = [name for name, _ in all_migrations if name not in applied]

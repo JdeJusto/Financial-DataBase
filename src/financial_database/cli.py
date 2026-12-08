@@ -442,6 +442,8 @@ def sec_sync_all(database_url, limit, skip_universe, confirm):
             "This will process thousands of companies and make extensive SEC API requests. "
             "Run with --confirm to proceed."
         )
+    if limit is not None and limit <= 0:
+        raise click.ClickException("--limit must be a positive integer")
 
     from financial_database.providers.sec import SECClient, SECImporter
 
@@ -745,6 +747,9 @@ def sec_update_incremental(
 
     Safe to run multiple times per day.
     """
+    if limit is not None and limit <= 0:
+        raise click.ClickException("--limit must be a positive integer")
+
     if verbose:
         logging.basicConfig(level=logging.DEBUG)
     else:

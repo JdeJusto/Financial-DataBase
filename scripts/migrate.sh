@@ -17,7 +17,10 @@ fi
 DATABASE_URL="${DATABASE_URL:-postgresql://financial:test@localhost:5432/financial_database}"
 
 echo "Running database migrations..."
-echo "DATABASE_URL: $DATABASE_URL"
+# Never print credentials: redact the password component of the URL before
+# echoing it (logs, CI output, and terminal recordings may persist it).
+REDACTED_URL="$(printf '%s' "$DATABASE_URL" | sed -E 's#(://[^:/@]+:)[^@]+(@)#\1***\2#')"
+echo "DATABASE_URL: $REDACTED_URL"
 
 # Run migrations using uv
 uv run python -m financial_database.db.migrations.runner

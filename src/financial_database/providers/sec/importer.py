@@ -798,9 +798,14 @@ class SECImporter:
                 raise ValueError(f"Unknown pipeline: {pipeline_name}")
 
             duration = int(time.time() - start_time)
+            # A pipeline that completed but accumulated per-company/per-batch
+            # errors is PARTIAL, not success — otherwise a timed-out filing or a
+            # failed fact batch would look like a clean run and the company
+            # would be stamped fresh for retry gating.
+            status = "partial" if stats.errors else "success"
             self.import_runs.update(
                 run_id,
-                status="success",
+                status=status,
                 records_processed=stats.companies_processed
                 + stats.filings_processed
                 + stats.facts_processed,
@@ -809,6 +814,7 @@ class SECImporter:
                 + stats.facts_inserted,
                 records_updated=stats.companies_updated + stats.listings_updated,
                 records_skipped=stats.filings_skipped + stats.facts_skipped,
+                errors={"errors": stats.errors} if stats.errors else None,
                 finished_at=datetime.now(UTC),
                 duration_seconds=duration,
             )
