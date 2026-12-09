@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-09
+
+### Added
+- **Delisted S&P 500 constituents**: 179 historical tickers resolved to 173
+  CIKs, 138 companies created and 41 renamed issuers linked. 125 companies are
+  flagged `delisted_at` and 123 have at least 10 facts, imported through the
+  normal SEC submissions + companyfacts pipeline.
+- **`data/delisted_cik_map.csv`**: auditable ticker -> CIK map. 127 rows come
+  from archived SEC `company_tickers.json` snapshots (2017-2026); 52 come from
+  Wikipedia's removed-component names matched against SEC's CIK lookup.
+- **`scripts/fetch_delisted_companies.py`**: idempotent seeder with
+  `--dry-run`, `--limit` and `--refresh-core`; respects the 10 req/s SEC limit.
+- **`docs/delisted_companies.md`**: coverage, method, gaps and limitations.
+
+### Changed
+- **`load_sp500_historical.py`**: resolves tickers through `TICKER`
+  identifiers when there is no listing, and preserves an existing
+  `company_id` when reloading the membership CSV.
+- **`core_financials`**: now covers 122 delisted companies. The materialized
+  view had no `is_active` filter; it was refreshed after the ingest.
+
+### Notes
+- **Prices are still missing** for delisted issuers. Backtests can evaluate
+  their fundamentals but cannot compute returns without a paid price source.
+- XBRL starts in 2009: only 231 of the 499 inactive tickers left the index
+  after that date, which makes the 300-company target unattainable.
+- Two CIKs (`CVC`/CSC Holdings, `MIL`/Millipore) have no companyfacts payload
+  and remain linked with zero facts.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added
