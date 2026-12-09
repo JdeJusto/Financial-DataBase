@@ -68,3 +68,48 @@ def test_sanity_report_flags_implausible_counts():
     ok, message = sanity_report(rows, date(2020, 12, 31))
     assert not ok
     assert "3 members" in message
+
+
+class _Cursor:
+    def __init__(self, batches):
+        self._batches = list(batches)
+        self._rows = []
+
+    def execute(self, sql, params):
+        self.sql = sql
+        self._rows = self._batches.pop(0)
+
+    def fetchall(self):
+        return self._rows
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _Conn:
+    def __init__(self, batches):
+        self._cursor = _Cursor(batches)
+
+    def cursor(self):
+        return self._cursor
+
+
+def test_resolve_company_ids_falls_back_to_ticker_identifiers():
+    from scripts.load_sp500_historical import resolve_company_ids
+
+    conn = _Conn(
+        [
+            [{"ticker": "AAPL", "company_id": "listing-id"}],
+            [
+                {"ticker": "AET", "company_id": "identifier-id"},
+                {"ticker": "AAPL", "company_id": "other-id"},
+            ],
+        ]
+    )
+
+    mapping = resolve_company_ids(conn, ["AAPL", "AET"])
+
+    assert mapping == {"AAPL": "listing-id", "AET": "identifier-id"}

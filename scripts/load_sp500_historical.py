@@ -110,9 +110,14 @@ def fetch_source(url: str) -> str:
 
 
 def resolve_company_ids(conn, tickers: list[str]) -> dict[str, str]:
-    """Map ticker -> company_id using the primary listing, then any listing."""
+    """Map ticker -> company_id using listings, then stored ticker identifiers.
+
+    Delisted constituents have no listing (their exchange is unknown), so the
+    seeder stores a ``TICKER`` identifier instead. Listings win when both exist.
+    """
     if not tickers:
         return {}
+    mapping: dict[str, str] = {}
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -127,7 +132,21 @@ def resolve_company_ids(conn, tickers: list[str]) -> dict[str, str]:
             """,
             (tickers,),
         )
-        return {row["ticker"]: row["company_id"] for row in cur.fetchall()}
+        mapping.update({row["ticker"]: row["company_id"] for row in cur.fetchall()})
+        cur.execute(
+            """
+            SELECT DISTINCT ON (UPPER(identifier_value))
+                UPPER(identifier_value) AS ticker, company_id::text AS company_id
+            FROM company_identifiers
+            WHERE UPPER(identifier_type) = 'TICKER'
+              AND UPPER(identifier_value) = ANY(%s)
+            ORDER BY UPPER(identifier_value), company_id
+            """,
+            (tickers,),
+        )
+        for row in cur.fetchall():
+            mapping.setdefault(row["ticker"], row["company_id"])
+    return mapping
 
 
 def load(
@@ -151,7 +170,8 @@ def load(
             VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (ticker, start_date) DO UPDATE
             SET end_date = EXCLUDED.end_date,
-                company_id = EXCLUDED.company_id,
+                company_id = COALESCE(EXCLUDED.company_id,
+                                      sp500_constituents.company_id),
                 source = EXCLUDED.source,
                 loaded_at = now()
             """,
