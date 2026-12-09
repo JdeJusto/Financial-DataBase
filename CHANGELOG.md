@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-09
+
+### Added
+- **Filing section extraction** (`filing_documents` + `filing_sections`
+  tables, migration `0028`): every extracted section carries a sha256 of its
+  text (so a re-filed 10-K/A is detectable), the parser name/version and the
+  Item code. A section the parser cannot locate is absent, never filled with
+  adjacent text.
+- **`filing_sections` service** (`providers/sec/filing_sections.py`): fetches
+  the primary document from EDGAR with `edgartools`, parses it with
+  `edgar.documents.parse_html` and extracts Business (1), Risk Factors (1A),
+  Properties (2), Legal Proceedings (3), MD&A (7), Market Risk (7A),
+  Financial Statements (8) and Controls (9A) for 10-K; Items 3/4/5/18 for 20-F.
+- **`FilingSectionRepository`**: upsert document, replace sections per
+  accession, read sections and the latest section for a ticker.
+- **Pilot script** (`scripts/extract_filing_sections.py`) and validation
+  (`docs/filing_sections_validation.md`): 50-ticker S&P 500 sample, 49 filings
+  ingested, 20 filings / 120 sections verified, **accuracy 74.2 %**
+  (89 PASS, 23 cross-reference stubs, 8 heading-prefix mismatches).
+- Optional `filings` extra (`edgartools>=6.5`); the service imports it lazily.
+
+### Notes
+- `financial_facts` and `core_financials` are untouched.
+- Uses open-source `edgartools` only (no paid SEC API).
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
